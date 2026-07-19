@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bijak Matematik - Kinder Klub</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Font Quicksand -->
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Quicksand', sans-serif;
+    }
+    
+    /* Efek tombol 3D ala Duolingo */
+    .duo-btn {
+      transition: all 0.1s ease;
+    }
+    .duo-btn:active {
+      transform: translateY(4px);
+      border-bottom-width: 2px !important;
+    }
+    
+    /* Animasi Maskot Kiko */
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-10px) scale(1.02); }
+    }
+    .animate-bounce-kiko {
+      animation: bounce 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .animate-pulse-soft {
+      animation: pulse-soft 2s infinite;
+    }
+
+    /* Kustomisasi scrollbar halus */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.05);
+      border-radius: 99px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 99px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-pink-100">
+
+  <!-- HEADER UTAMA -->
+  <header class="bg-white border-b-2 border-slate-100 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="p-2 bg-gradient-to-r from-[#e05194] to-[#fad000] rounded-xl text-white font-extrabold shadow-sm text-sm md:text-base">
+        ✨ KINDER KLUB
+      </div>
+      <span class="text-slate-300">|</span>
+      <span class="font-extrabold text-slate-600 tracking-wide text-xs md:text-sm">Pintar Nombor & Operasi</span>
+    </div>
+    
+    <!-- Tombol Suara -->
+    <button onclick="toggleSound()" id="sound-toggle-btn" class="p-2.5 rounded-full border-2 bg-amber-100 border-amber-300 text-amber-600 transition-all">
+      <i data-lucide="volume-2"></i>
+    </button>
+  </header>
+
+  <!-- AREA KONTEN UTAMA (Screens akan diganti secara dinamis via JS) -->
+  <main class="flex-grow flex flex-col items-center justify-center p-4 max-w-4xl w-full mx-auto" id="app-container">
+    <!-- Konten halaman akan dimuat di sini -->
+  </main>
+
+  <!-- POPUP KONFIRMASI KELUAR -->
+  <div id="exit-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl scale-100">
+      <h3 class="text-xl font-black text-slate-800 mb-2">Berhenti Bermain?</h3>
+      <p class="text-slate-500 font-bold text-sm mb-6">Kemajuan sesi latihan ini akan hilang jika anda keluar sekarang.</p>
+      <div class="flex gap-3">
+        <button onclick="confirmExit()" class="flex-1 py-3 bg-red-500 hover:bg-red-600 text-white font-extrabold rounded-xl text-sm transition-colors shadow-md">
+          Ya, Keluar ❌
+        </button>
+        <button onclick="hideExitModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold rounded-xl text-sm transition-colors">
+          Batal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white py-4 text-center text-xs font-semibold text-slate-400 border-t border-slate-100">
+    <p>Made by Kinder Klub</p>
+  </footer>
+
+  <!-- SISTEM LOGIKA JAVASCRIPT PERMAINAN -->
+  <script>
+    // ==========================================
+    // DEKLARASI STATE GLOBAL APLIKASI
+    // ==========================================
+    const TAB_COLORS = ['#ff9933', '#fad000', '#6accbc', '#e05194', '#ff8d85', '#eb96eb', '#7ecc49'];
+    
+    let state = {
+      screen: 'home', // home, setup, game, scoreboard, familyBoard
+      studentName: '',
+      familyCode: '',
+      selectedCats: ['kenal_tulis'],
+      difficulty: 'sederhana',
+      questionCount: 10,
+      mode: 'biasa',
+      questions: [],
+      currentIdx: 0,
+      selectedChoices: [null, null], // Menjaga pilihan tetap kosong di awal
+      isAnswered: false,
+      isCorrect: false,
+      answersStatus: [], // Track betul/salah untuk setiap indeks soalan
+      timeLeft: 100, // Pemasa mod cabaran diselaraskan menjadi 100 saat
+      wrongReport: [],
+      soundEnabled: true,
+      familyScores: [],
+      mascotMessage: "Hai kawan! Mari kita uji minda dengan matematik yang seronok!"
+    };
+
+    let timerInterval = null;
+
+    // Kumpulan ucapan dinamik maskot Kiko
+    const mascotGreetings = [
+      "Wah! Kamu nampak sangat bijak hari ini!",
+      "Matematik itu mudah jika kita selalu cuba!",
+      "Jangan takut salah, dari kesilapanlah kita belajar!",
+      "Kiko sentiasa ada di sini untuk sokong kamu!",
+      "Sedia untuk jadi juara Matematik hari ini?"
+    ];
+
+    // ==========================================
+    // SISTEM AUDIO SINTESIS (Saves kids from missing external sounds)
+    // ==========================================
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (type === 'correct') {
+          const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+            gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + idx * 0.08 + 0.25);
+            osc.start(ctx.currentTime + idx * 0.08);
+            osc.stop(ctx.currentTime + idx * 0.08 + 0.3);
+          });
+        } else if (type === 'wrong') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(150, ctx.currentTime);
+          osc.frequency.linearRampToValueAtTime(85, ctx.currentTime + 0.3);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.4);
+        } else if (type === 'click') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, ctx.currentTime);
+          gain.gain.setValueAtTime(0.06, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.06);
+        }
+      } catch (e) {
+        console.warn("Audio Context blocked or unsupported.", e);
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('sound-toggle-btn');
+      if (state.soundEnabled) {
+        btn.className = "p-2.5 rounded-full border-2 bg-amber-100 border-amber-300 text-amber-600 transition-all";
+        btn.innerHTML = `<i data-lucide="volume-2"></i>`;
+        playSound('click');
+      } else {
+        btn.className = "p-2.5 rounded-full border-2 bg-slate-100 border-slate-300 text-slate-400 transition-all";
+        btn.innerHTML = `<i data-lucide="volume-x"></i>`;
+      }
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // SISTEM PEMARKAHAN LOKAL (LocalStorage Tracing)
+    // ==========================================
+    function saveScoreLocally(record) {
+      try {
+        let scores = JSON.parse(localStorage.getItem('kinder_klub_scores')) || [];
+        scores.push(record);
+        localStorage.setItem('kinder_klub_scores', JSON.stringify(scores));
+      } catch (e) {
+        console.error("Gagal menyimpan sejarah markah ke LocalStorage", e);
+      }
+    }
+
+    function getLocalScoresByFamily(familyCode) {
+      try {
+        let scores = JSON.parse(localStorage.getItem('kinder_klub_scores')) || [];
+        const cleaned = familyCode.trim().toLowerCase().replace(/\s+/g, '');
+        return scores.filter(s => s.familyCode === cleaned).sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // ==========================================
+    // ALGORITMA PENJANAAN SOALAN MATEMATIK UNIK
+    // ==========================================
+    function getUniqueOptions(correctOption, dummyOptions, targetCount = 4) {
+      const correctStr = String(correctOption).trim();
+      const uniqueSet = new Set([correctStr]);
+
+      for (const dummy of dummyOptions) {
+        if (dummy !== undefined && dummy !== null) {
+          const dummyStr = String(dummy).trim();
+          if (dummyStr !== "" && dummyStr !== correctStr) {
+            uniqueSet.add(dummyStr);
+          }
+        }
+        if (uniqueSet.size === targetCount) break;
+      }
+
+      let fallbackCounter = 1;
+      while (uniqueSet.size < targetCount) {
+        uniqueSet.add(`${correctStr} (+${fallbackCounter++})`);
+      }
+
+      const arr = Array.from(uniqueSet);
+      // Shuffle array
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function numberToMalayWords(num) {
+      if (num === 0) return 'sifar';
+      const units = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'lapan', 'sembilan'];
+      let temp = num;
+      let word = '';
+
+      const puluhRibu = Math.floor(temp / 10000);
+      temp %= 10000;
+      const ribu = Math.floor(temp / 1000);
+      temp %= 1000;
+      const ratus = Math.floor(temp / 100);
+      temp %= 100;
+      const puluh = Math.floor(temp / 10);
+      const sa = temp % 10;
+
+      if (puluhRibu > 0) {
+        if (puluhRibu === 1) {
+          if (ribu > 0) {
+            if (ribu === 1) word += 'sebelas ribu ';
+            else word += units[ribu] + ' belas ribu ';
+          } else {
+            word += 'sepuluh ribu ';
+          }
+        } else {
+          word += units[puluhRibu] + ' puluh ';
+          if (ribu > 0) word += units[ribu] + ' ribu ';
+          else word += 'ribu ';
+        }
+      } else if (ribu > 0) {
+        if (ribu === 1) word += 'seribu ';
+        else word += units[ribu] + ' ribu ';
+      }
+
+      if (ratus > 0) {
+        if (ratus === 1) word += 'seratus ';
+        else word += units[ratus] + ' ratus ';
+      }
+
+      if (puluh > 0) {
+        if (puluh === 1) {
+          if (sa === 1) word += 'sebelas';
+          else if (sa === 0) word += 'sepuluh';
+          else word += units[sa] + ' belas';
+          return word.trim();
+        } else {
+          word += units[puluh] + ' puluh ';
+        }
+      }
+
+      if (sa > 0 && puluh !== 1) {
+        word += units[sa];
+      }
+
+      return word.trim();
+    }
+
+    function highlightDigit(num, index) {
+      const str = num.toString();
+      return str.substring(0, index) + ` [${str[index]}] ` + str.substring(index + 1);
+    }
+
+    function generateQuestions(categories, difficulty, count) {
+      const questionsList = [];
+      const selectedCats = categories.length > 0 ? categories : ['kenal_tulis', 'teroka', 'banding_susun', 'genap_ganjil', 'pola', 'anggaran'];
+
+      for (let i = 0; i < count; i++) {
+        const cat = selectedCats[i % selectedCats.length];
+        let q = {};
+
+        if (cat === 'kenal_tulis') {
+          const num = difficulty === 'mudah' ? Math.floor(Math.random() * 900) + 100 : Math.floor(Math.random() * 90000) + 10000;
+          const words = numberToMalayWords(num);
+
+          if (difficulty === 'pro') {
+            const num2 = Math.floor(Math.random() * 90000) + 10000;
+            const words2 = numberToMalayWords(num2);
+            q = {
+              id: `kt_${i}_${Date.now()}`,
+              category: 'kenal_tulis',
+              title: 'Kenal & Tulis Nombor (Tahap Pro)',
+              questionText: `Padankan angka berikut dengan ejaan perkataan yang betul secara berturutan.`,
+              subTexts: [`Ejaan bagi nombor ${num}`, `Ejaan bagi nombor ${num2}`],
+              visualType: 'text',
+              isPro: true,
+              options1: getUniqueOptions(words, [numberToMalayWords(num + 100), numberToMalayWords(num - 50), numberToMalayWords(num + 500)], 3),
+              options2: getUniqueOptions(words2, [numberToMalayWords(num2 + 100), numberToMalayWords(num2 - 50), numberToMalayWords(num2 + 500)], 3),
+              correctAnswers: [words, words2]
+            };
+          } else {
+            const isWordsToDigits = Math.random() > 0.5;
+            if (isWordsToDigits) {
+              q = {
+                id: `kt_${i}_${Date.now()}`,
+                category: 'kenal_tulis',
+                title: 'Kenal & Tulis Nombor',
+                questionText: `Apakah angka bagi ejaan perkataan berikut?\n"${words}"`,
+                visualType: 'abacus',
+                visualValue: num,
+                options: getUniqueOptions(num.toString(), [(num + 10).toString(), (num - 100).toString(), (num + 1000).toString(), (num - 10).toString()], 4),
+                correctAnswer: num.toString()
+              };
+            } else {
+              q = {
+                id: `kt_${i}_${Date.now()}`,
+                category: 'kenal_tulis',
+                title: 'Kenal & Tulis Nombor',
+                questionText: `Pilih ejaan perkataan yang betul bagi angka: ${num}`,
+                visualType: 'blocks',
+                visualValue: num % 1000,
+                options: getUniqueOptions(words, [numberToMalayWords(num + 10), numberToMalayWords(num - 100), numberToMalayWords(num + 1000), numberToMalayWords(num + 50)], 4),
+                correctAnswer: words
+              };
+            }
+          }
+        } 
+        else if (cat === 'teroka') {
+          const num = Math.floor(Math.random() * 89999) + 10000;
+          const digits = num.toString().split('');
+          const targetIndex = Math.floor(Math.random() * 5);
+          const targetDigit = digits[targetIndex];
+          const placeValues = ['puluh ribu', 'ribu', 'ratus', 'puluh', 'sa'];
+          const digitValues = [10000, 1000, 100, 10, 1];
+          const placeVal = placeValues[targetIndex];
+          const digVal = parseInt(targetDigit) * digitValues[targetIndex];
+
+          if (difficulty === 'pro') {
+            const otherIndex = (targetIndex + 2) % 5;
+            const otherDigit = digits[otherIndex];
+            const otherPlaceVal = placeValues[otherIndex];
+            q = {
+              id: `tr_${i}_${Date.now()}`,
+              category: 'teroka',
+              title: 'Teroka Nombor (Tahap Pro)',
+              questionText: `Kaji nombor ${num}.\nTentukan nilai tempat bagi digit bertanda berikut.`,
+              isPro: true,
+              subTexts: [`Nilai tempat bagi digit [ ${targetDigit} ]`, `Nilai tempat bagi digit [ ${otherDigit} ]`],
+              options1: getUniqueOptions(placeVal, ['puluh ribu', 'ribu', 'ratus', 'puluh', 'sa'], 3),
+              options2: getUniqueOptions(otherPlaceVal, ['puluh ribu', 'ribu', 'ratus', 'puluh', 'sa'], 3),
+              correctAnswers: [placeVal, otherPlaceVal]
+            };
+          } else {
+            const askPlace = Math.random() > 0.5;
+            if (askPlace) {
+              q = {
+                id: `tr_${i}_${Date.now()}`,
+                category: 'teroka',
+                title: 'Teroka Nombor',
+                questionText: `Apakah nilai tempat bagi digit yang ditandakan dalam kurungan?\n${highlightDigit(num, targetIndex)}`,
+                visualType: 'text_highlight',
+                visualValue: { num, targetIndex },
+                options: getUniqueOptions(placeVal, ['puluh ribu', 'ribu', 'ratus', 'puluh', 'sa'], 4),
+                correctAnswer: placeVal
+              };
+            } else {
+              q = {
+                id: `tr_${i}_${Date.now()}`,
+                category: 'teroka',
+                title: 'Teroka Nombor',
+                questionText: `Apakah nilai digit bagi digit yang ditandakan dalam kurungan?\n${highlightDigit(num, targetIndex)}`,
+                visualType: 'text_highlight',
+                visualValue: { num, targetIndex },
+                options: getUniqueOptions(digVal.toString(), [(digVal * 10).toString(), (digVal / 10).toString(), '0', (digVal + 200).toString()], 4),
+                correctAnswer: digVal.toString()
+              };
+            }
+          }
+        }
+        else if (cat === 'banding_susun') {
+          const base = Math.floor(Math.random() * 50000) + 10000;
+          const step = Math.floor(Math.random() * 40) + 10;
+          const n1 = base;
+          const n2 = base + step;
+          const n3 = base + step * 2;
+          const n4 = base + step * 3;
+
+          if (difficulty === 'pro') {
+            q = {
+              id: `bs_${i}_${Date.now()}`,
+              category: 'banding_susun',
+              title: 'Banding & Susun (Tahap Pro)',
+              questionText: `Lengkapkan dua tempat kosong bagi turutan tertib menaik ini:\n${n1}, [ X ], ${n3}, [ Y ]`,
+              isPro: true,
+              subTexts: [`Nilai X`, `Nilai Y`],
+              options1: getUniqueOptions(n2.toString(), [(n2 - 5).toString(), (n2 + 15).toString(), (n2 + 2).toString()], 3),
+              options2: getUniqueOptions(n4.toString(), [(n4 + 10).toString(), (n4 - 5).toString(), (n4 + 20).toString()], 3),
+              correctAnswers: [n2.toString(), n4.toString()]
+            };
+          } else {
+            const isBanding = Math.random() > 0.5;
+            if (isBanding) {
+              q = {
+                id: `bs_${i}_${Date.now()}`,
+                category: 'banding_susun',
+                title: 'Banding & Susun Nombor',
+                questionText: `Antara nombor berikut, yang manakah berada di antara ${n2} dan ${n4}?`,
+                visualType: 'balance',
+                visualValue: { left: n2, right: n4 },
+                options: getUniqueOptions(n3.toString(), [(n1 - 100).toString(), (n4 + 50).toString(), n1.toString(), (n4 + 200).toString()], 4),
+                correctAnswer: n3.toString()
+              };
+            } else {
+              q = {
+                id: `bs_${i}_${Date.now()}`,
+                category: 'banding_susun',
+                title: 'Banding & Susun Nombor',
+                questionText: `Susun kumpulan nombor ini dalam Tertib Menurun:\n[ ${n3}, ${n1}, ${n4}, ${n2} ]`,
+                options: getUniqueOptions(
+                  `${n4}, ${n3}, ${n2}, ${n1}`,
+                  [
+                    `${n1}, ${n2}, ${n3}, ${n4}`,
+                    `${n4}, ${n2}, ${n3}, ${n1}`,
+                    `${n3}, ${n4}, ${n2}, ${n1}`
+                  ],
+                  4
+                ),
+                correctAnswer: `${n4}, ${n3}, ${n2}, ${n1}`
+              };
+            }
+          }
+        }
+        else if (cat === 'genap_ganjil') {
+          const odds = [15, 27, 49, 61, 83, 105, 507, 991, 1245, 8569];
+          const evens = [12, 26, 48, 64, 82, 208, 602, 884, 2460, 9126];
+          const randOdd = odds[Math.floor(Math.random() * odds.length)];
+          const randEven = evens[Math.floor(Math.random() * evens.length)];
+
+          if (difficulty === 'pro') {
+            q = {
+              id: `gg_${i}_${Date.now()}`,
+              category: 'genap_ganjil',
+              title: 'Nombor Genap & Ganjil (Tahap Pro)',
+              questionText: `Tentukan jenis kumpulan nombor bagi nilai ${randOdd} dan ${randEven}.`,
+              isPro: true,
+              subTexts: [`Nombor ${randOdd} ialah...`, `Nombor ${randEven} ialah...`],
+              options1: ['Nombor Ganjil', 'Nombor Genap'],
+              options2: ['Nombor Genap', 'Nombor Ganjil'],
+              correctAnswers: ['Nombor Ganjil', 'Nombor Genap']
+            };
+          } else {
+            const askOdd = Math.random() > 0.5;
+            if (askOdd) {
+              q = {
+                id: `gg_${i}_${Date.now()}`,
+                category: 'genap_ganjil',
+                title: 'Nombor Genap & Ganjil',
+                questionText: `Antara berikut, nombor manakah merupakan NOMBOR GANJIL?`,
+                visualType: 'balloons',
+                visualValue: [randOdd, randEven, randEven + 2],
+                options: getUniqueOptions(randOdd.toString(), [randEven.toString(), (randEven + 2).toString(), (randEven + 10).toString()], 4),
+                correctAnswer: randOdd.toString()
+              };
+            } else {
+              q = {
+                id: `gg_${i}_${Date.now()}`,
+                category: 'genap_ganjil',
+                title: 'Nombor Genap & Ganjil',
+                questionText: `Antara berikut, nombor manakah merupakan NOMBOR GENAP?`,
+                visualType: 'balloons',
+                visualValue: [randEven, randOdd, randOdd + 2],
+                options: getUniqueOptions(randEven.toString(), [randOdd.toString(), (randOdd + 2).toString(), (randOdd + 10).toString()], 4),
+                correctAnswer: randEven.toString()
+              };
+            }
+          }
+        }
+        else if (cat === 'pola') {
+          const start = Math.floor(Math.random() * 20000) + 5000;
+          const patterns = [
+            { name: 'tambah 5', step: 5 },
+            { name: 'tambah 10', step: 10 },
+            { name: 'tambah 100', step: 100 },
+            { name: 'tolak 10', step: -10 },
+            { name: 'tolak 50', step: -50 }
+          ];
+          const selectedPattern = patterns[Math.floor(Math.random() * patterns.length)];
+          const step = selectedPattern.step;
+          const v1 = start;
+          const v2 = start + step;
+          const v3 = start + step * 2;
+          const v4 = start + step * 3;
+          const v5 = start + step * 4;
+
+          if (difficulty === 'pro') {
+            q = {
+              id: `pl_${i}_${Date.now()}`,
+              category: 'pola',
+              title: 'Pola Nombor (Tahap Pro)',
+              questionText: `Siasat pola jujukan ini:\n${v1}, ${v2}, ${v3}, ${v4}, X`,
+              isPro: true,
+              subTexts: [`Pola jujukan ini`, `Nilai bagi X`],
+              options1: getUniqueOptions(selectedPattern.name, ['tambah 50', 'tolak 100', 'tambah 2', 'tolak 5'], 3),
+              options2: getUniqueOptions(v5.toString(), [(v5 + 5).toString(), (v5 - 10).toString(), (v5 + 20).toString()], 3),
+              correctAnswers: [selectedPattern.name, v5.toString()]
+            };
+          } else {
+            q = {
+              id: `pl_${i}_${Date.now()}`,
+              category: 'pola',
+              title: 'Pola Nombor',
+              questionText: `Apakah jenis pola bagi jujukan nombor di bawah?\n${v1}, ${v2}, ${v3}, ${v4}`,
+              visualType: 'number_line',
+              visualValue: [v1, v2, v3, v4],
+              options: getUniqueOptions(selectedPattern.name, ['tambah 15', 'tolak 20', 'tambah 500', 'tolak 2'], 4),
+              correctAnswer: selectedPattern.name
+            };
+          }
+        }
+        else { // anggaran
+          const baseJar = 100 * (Math.floor(Math.random() * 4) + 2); // 200 to 500
+          const estimateType = Math.random() > 0.5 ? 'half' : 'double';
+          let estimatedVal = 0;
+          let questionString = '';
+          
+          if (estimateType === 'half') {
+            estimatedVal = baseJar / 2;
+            questionString = `Balang A berisi penuh dengan ${baseJar} biji guli. Jika Balang B hanya mempunyai separuh kuantiti guli Balang A, anggarkan bilangan guli dalam Balang B.`;
+          } else {
+            estimatedVal = baseJar * 2;
+            questionString = `Balang A berisi penuh dengan ${baseJar} biji guli. Jika Balang B adalah dua kali ganda saiz Balang A dan penuh, anggarkan kandungan guli Balang B.`;
+          }
+
+          if (difficulty === 'pro') {
+            const compareVal = estimatedVal + (Math.random() > 0.5 ? 20 : -20);
+            const relText = estimatedVal > compareVal ? 'Lebih daripada' : 'Kurang daripada';
+            q = {
+              id: `ag_${i}_${Date.now()}`,
+              category: 'anggaran',
+              title: 'Anggaran Nilai (Tahap Pro)',
+              questionText: `${questionString}\nBandingkan nilai anggaran anda dengan nilai standard ${compareVal}.`,
+              isPro: true,
+              subTexts: [`Anggaran guli tepat`, `Perbandingan dengan ${compareVal}`],
+              options1: getUniqueOptions(estimatedVal.toString(), [(estimatedVal + 50).toString(), (estimatedVal - 50).toString(), (estimatedVal + 120).toString()], 3),
+              options2: ['Lebih daripada', 'Kurang daripada'],
+              correctAnswers: [estimatedVal.toString(), relText]
+            };
+          } else {
+            q = {
+              id: `ag_${i}_${Date.now()}`,
+              category: 'anggaran',
+              title: 'Anggaran Nilai',
+              questionText: questionString,
+              visualType: 'jars',
+              visualValue: { a: baseJar, b: estimateType },
+              options: getUniqueOptions(
+                `Hampir ${estimatedVal}`,
+                [`Hampir ${estimatedVal * 3}`, `Hampir ${estimatedVal / 4}`, `Lebih daripada ${estimatedVal * 10}`],
+                4
+              ),
+              correctAnswer: `Hampir ${estimatedVal}`
+            };
+          }
+        }
+
+        questionsList.push(q);
+      }
+      return questionsList;
+    }
+
+    // ==========================================
+    // FUNGSI NAVIGASI DAN RENDER VIEW (HTML SPA)
+    // ==========================================
+    function setScreen(screenName) {
+      state.screen = screenName;
+      renderApp();
+    }
+
+    function renderApp() {
+      const container = document.getElementById('app-container');
+      
+      if (state.screen === 'home') {
+        container.innerHTML = `
+          <div class="w-full max-w-md bg-white rounded-3xl border-4 border-slate-100 shadow-xl p-6 text-center animate-fade-in">
+            <!-- Maskot dan Balon Kata -->
+            <div class="relative flex flex-col items-center mb-6">
+              <div class="relative bg-amber-50 text-amber-900 border-2 border-amber-200 rounded-2xl px-4 py-2.5 mb-3 text-sm font-bold shadow-xs max-w-[280px]">
+                <span id="mascot-text">${state.mascotMessage}</span>
+                <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-3.5 h-3.5 bg-amber-50 border-r-2 border-b-2 border-amber-200 rotate-45"></div>
+              </div>
+
+              <!-- Star Mascot Kiko -->
+              <div class="w-36 h-36 animate-bounce-kiko relative">
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
+                  <path d="M50 5 L63 35 L95 38 L70 60 L78 92 L50 75 L22 92 L30 60 L5 38 L37 35 Z" fill="#fad000" stroke="#d49b00" stroke-width="4" stroke-linejoin="round" />
+                  <circle cx="38" cy="48" r="5" fill="#1e293b" />
+                  <circle cx="62" cy="48" r="5" fill="#1e293b" />
+                  <circle cx="36" cy="46" r="1.5" fill="#ffffff" />
+                  <circle cx="60" cy="46" r="1.5" fill="#ffffff" />
+                  <circle cx="30" cy="54" r="3.5" fill="#ff8d85" opacity="0.9" />
+                  <circle cx="70" cy="54" r="3.5" fill="#ff8d85" opacity="0.9" />
+                  <path d="M43 56 Q50 62 57 56" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round" />
+                  <path d="M44 14 L50 2 L56 14 Z" fill="#e05194" />
+                </svg>
+              </div>
+            </div>
+
+            <h1 class="text-3xl md:text-4xl font-black text-slate-800 mb-2 tracking-tight">
+              Bijak <span class="text-[#e05194]">Matematik</span>
+            </h1>
+            <p class="text-slate-500 font-semibold mb-6">Penerokaan nombor premium bergaya ceria!</p>
+
+            <div class="space-y-4">
+              <button onclick="playSound('click'); setScreen('setup')"
+                class="w-full duo-btn py-4 bg-[#7ecc49] hover:bg-[#6eb341] text-white font-extrabold text-xl rounded-2xl shadow-md border-b-8 border-[#5e9636] active:border-b-2 flex items-center justify-center gap-2"
+              >
+                <i data-lucide="play" class="fill-current"></i>
+                Mula Main!
+              </button>
+
+              <button onclick="playSound('click'); setScreen('familyBoard')"
+                class="w-full duo-btn py-3.5 bg-[#6accbc] hover:bg-[#52ad9d] text-white font-bold text-lg rounded-2xl shadow-md border-b-6 border-[#4da191] active:border-b-2 flex items-center justify-center gap-2"
+              >
+                <i data-lucide="users"></i>
+                Portal Skor Keluarga
+              </button>
+            </div>
+          </div>
+        `;
+        
+        // Mulai rotasi ucapan maskot secara lokal
+        clearInterval(window.mascotInterval);
+        window.mascotInterval = setInterval(() => {
+          const textElem = document.getElementById('mascot-text');
+          if (textElem) {
+            state.mascotMessage = mascotGreetings[Math.floor(Math.random() * mascotGreetings.length)];
+            textElem.innerText = state.mascotMessage;
+          }
+        }, 6000);
+
+      } else if (state.screen === 'setup') {
+        container.innerHTML = `
+          <div class="w-full max-w-2xl bg-white rounded-3xl border-4 border-slate-100 shadow-xl p-6 md:p-8 animate-fade-in">
+            <div class="flex items-center gap-2 mb-6">
+              <button onclick="playSound('click'); setScreen('home')" class="p-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors">
+                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+              </button>
+              <h2 class="text-2xl font-black text-slate-800">Sediakan Permainan Anda</h2>
+            </div>
+
+            <div class="space-y-6">
+              <!-- Nama & Kod Keluarga -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-extrabold text-slate-600 mb-2">Nama Murid</label>
+                  <input type="text" id="setup-name" placeholder="Contoh: Danish" value="${state.studentName}"
+                    class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-amber-400 focus:outline-none font-bold text-lg"
+                  />
+                </div>
+                <div>
+                  <label class="block text-sm font-extrabold text-slate-600 mb-2">Kod Keluarga (Trace History)</label>
+                  <input type="text" id="setup-code" placeholder="Contoh: KELUARGAALI" value="${state.familyCode}"
+                    class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-amber-400 focus:outline-none font-bold text-lg uppercase"
+                  />
+                </div>
+              </div>
+
+              <!-- Pilihan Subtopik -->
+              <div>
+                <label class="block text-sm font-extrabold text-slate-600 mb-2">Pilih Subtopik (Boleh pilih pelbagai)</label>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="cat-selector-grid">
+                  <!-- JS Render Categories -->
+                </div>
+              </div>
+
+              <!-- Tahap Kesukaran -->
+              <div>
+                <label class="block text-sm font-extrabold text-slate-600 mb-2">Tahap Kesukaran</label>
+                <div class="grid grid-cols-3 gap-3" id="diff-selector-grid">
+                  <!-- JS Render Difficulties -->
+                </div>
+              </div>
+
+              <!-- Jumlah Soalan & Mode -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-extrabold text-slate-600 mb-2">Jumlah Soalan</label>
+                  <div class="flex bg-slate-100 p-1 rounded-2xl gap-1" id="count-selector-bar">
+                    <!-- JS Render Question Count -->
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-extrabold text-slate-600 mb-2">Pilih Mode</label>
+                  <div class="flex bg-slate-100 p-1 rounded-2xl gap-1" id="mode-selector-bar">
+                    <!-- JS Render Mode -->
+                  </div>
+                </div>
+              </div>
+
+              <button onclick="startGame()"
+                class="w-full py-4 bg-[#7ecc49] hover:bg-[#6fa83e] text-white font-extrabold text-lg md:text-xl rounded-2xl shadow-md border-b-8 border-[#5d8f33] active:border-b-2 active:translate-y-1 transition-all"
+              >
+                Mula Pengembaraan! 🎮
+              </button>
+            </div>
+          </div>
+        `;
+        renderSetupOptions();
+
+      } else if (state.screen === 'game') {
+        const activeQ = state.questions[state.currentIdx];
+        const correctCount = state.answersStatus.filter(x => x === true).length;
+        const incorrectCount = state.answersStatus.filter(x => x === false).length;
+
+        container.innerHTML = `
+          <div class="w-full max-w-2xl bg-white rounded-3xl border-4 border-slate-100 shadow-xl overflow-hidden animate-fade-in flex flex-col">
+            
+            <!-- Header Permainan -->
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <button onclick="showExitModal()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-600 font-extrabold rounded-xl text-xs md:text-sm flex items-center gap-1 transition-colors">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Keluar
+              </button>
+
+              <div class="text-slate-600 font-extrabold text-xs md:text-sm">
+                Soalan <span class="text-[#e05194]">${state.currentIdx + 1}</span> daripada <span class="text-slate-400">${state.questions.length}</span>
+              </div>
+
+              <!-- Live Score (Benar/Salah) -->
+              <div class="flex gap-2.5 items-center">
+                <div class="flex items-center gap-1 px-2.5 py-1 bg-green-50 border border-green-200 text-green-700 rounded-full font-bold text-xs">
+                  <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> <span id="correct-count-badge">${correctCount}</span>
+                </div>
+                <div class="flex items-center gap-1 px-2.5 py-1 bg-red-50 border border-red-200 text-red-700 rounded-full font-bold text-xs">
+                  <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> <span id="incorrect-count-badge">${incorrectCount}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="bg-slate-100 h-3 w-full flex border-b border-slate-200">
+              ${state.questions.map((_, idx) => {
+                let colorClass = 'bg-slate-200';
+                if (idx === state.currentIdx) colorClass = 'bg-[#fad000] animate-pulse';
+                else if (state.answersStatus[idx] === true) colorClass = 'bg-[#7ecc49]';
+                else if (state.answersStatus[idx] === false) colorClass = 'bg-[#e05194]';
+                return `<div class="flex-1 h-full border-r border-white/25 last:border-0 ${colorClass}"></div>`;
+              }).join('')}
+            </div>
+
+            <!-- Timer Area (Mod Cabaran 100 Detik) -->
+            ${state.mode === 'cabaran' && !state.isAnswered ? `
+              <div class="bg-red-50 px-6 py-2 border-b border-red-100 flex items-center justify-center gap-2 text-red-700 font-bold text-xs md:text-sm">
+                <i data-lucide="clock" class="w-4 h-4 animate-spin text-red-500"></i> Sisa Masa Menjawab: <span class="text-red-600 text-sm font-black" id="seconds-countdown">${state.timeLeft} saat</span>
+              </div>
+            ` : ''}
+
+            <!-- Area Soalan & Media Visual -->
+            <div class="p-6 md:p-8 flex-grow">
+              <div class="bg-slate-50 border-2 border-slate-100 rounded-2xl p-4 mb-6">
+                <span class="inline-block px-2.5 py-0.5 bg-[#ff9933]/15 text-[#ff9933] font-bold text-xs rounded-full mb-1.5 uppercase">
+                  ${activeQ.title}
+                </span>
+                <p class="text-base md:text-lg font-black text-slate-800 whitespace-pre-line leading-relaxed">
+                  ${activeQ.questionText}
+                </p>
+              </div>
+
+              <!-- Visual Aid Graphics -->
+              <div class="mb-6 flex justify-center">
+                ${renderVisualAidsHTML(activeQ)}
+              </div>
+
+              <!-- Pilihan Jawapan -->
+              <div id="choices-container">
+                <!-- Renders dynamically -->
+              </div>
+            </div>
+
+            <!-- Tombol Konfirmasi / Next -->
+            <div class="bg-slate-50 px-6 py-4.5 border-t border-slate-100" id="game-control-footer">
+              <!-- Renders dynamic controls -->
+            </div>
+          </div>
+        `;
+        renderChoices(activeQ);
+        renderGameFooter();
+
+      } else if (state.screen === 'scoreboard') {
+        const correctCount = state.answersStatus.filter(x => x === true).length;
+        const totalCount = state.questions.length;
+        const percentage = Math.round((correctCount / totalCount) * 100);
+
+        container.innerHTML = `
+          <div class="w-full max-w-2xl bg-white rounded-3xl border-4 border-slate-100 shadow-xl p-6 md:p-8 animate-fade-in">
+            <div class="text-center mb-6">
+              <div class="w-20 h-20 bg-[#fad000] rounded-3xl mx-auto flex items-center justify-center shadow-lg mb-3">
+                <i data-lucide="trophy" class="w-10 h-10 text-white"></i>
+              </div>
+              <h2 class="text-2xl md:text-3xl font-black text-slate-800">Selesai Bermain, Syabas!</h2>
+              <p class="text-slate-500 font-semibold mt-1">Latihan mantap tanpa penat lelah!</p>
+            </div>
+
+            <!-- Statistik -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+              <div class="bg-slate-50 border-2 border-slate-100 rounded-2xl p-5 text-center flex flex-col items-center justify-center">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Skor Diperoleh</span>
+                <span class="text-5xl font-black text-[#e05194]">
+                  ${correctCount}<span class="text-xl text-slate-400 font-normal">/${totalCount}</span>
+                </span>
+                <span class="mt-2.5 px-3 py-1 bg-[#e05194]/10 text-[#e05194] rounded-full text-xs font-bold">
+                  ${percentage}% Betul
+                </span>
+              </div>
+
+              <div class="bg-slate-50 border-2 border-slate-100 rounded-2xl p-5 text-sm font-semibold space-y-2 text-slate-600">
+                <p>Nama Murid: <span class="text-slate-800 font-extrabold">${state.studentName}</span></p>
+                <p>Tahap Kesukaran: <span class="text-[#ff9933] uppercase font-black">${state.difficulty}</span></p>
+                <p>Kod Keluarga: <span class="bg-slate-200 px-2 py-0.5 rounded text-xs uppercase">${state.familyCode || 'tanpa kod'}</span></p>
+              </div>
+            </div>
+
+            <!-- Analisis Soalan Detil -->
+            <div class="mb-6">
+              <h3 class="font-extrabold text-slate-700 text-sm md:text-base mb-3 flex items-center gap-1">
+                📌 Senarai Analisis Jawapan:
+              </h3>
+              
+              <div class="max-h-60 overflow-y-auto space-y-2.5 pr-2 custom-scrollbar">
+                ${state.questions.map((q, idx) => {
+                  const isCorrectAns = state.answersStatus[idx];
+                  const report = state.wrongReport.find(r => r.question === q.questionText);
+                  
+                  return `
+                    <div class="p-3.5 rounded-2xl border-2 flex items-start justify-between gap-3 ${
+                      isCorrectAns ? 'bg-green-50/55 border-green-200' : 'bg-red-50/55 border-red-200'
+                    }">
+                      <div class="space-y-1">
+                        <p class="font-bold text-xs md:text-sm text-slate-800">
+                          ${idx + 1}. ${q.questionText}
+                        </p>
+                        ${!isCorrectAns ? `
+                          <div class="text-[11px] font-semibold text-slate-500">
+                            <p class="text-red-700">Pilihan murid: <span class="underline font-bold">${report ? report.choiceMade : "Masa Tamat / Tiada"}</span></p>
+                            <p class="text-green-700 mt-0.5">Skema Jawapan Betul: <span class="font-extrabold">${q.isPro ? `A: ${q.correctAnswers[0]} | B: ${q.correctAnswers[1]}` : q.correctAnswer}</span></p>
+                          </div>
+                        ` : ''}
+                      </div>
+                      <span class="text-lg shrink-0">${isCorrectAns ? '✅' : '❌'}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Tombol Aksi Akhir -->
+            <div class="flex gap-3">
+              <button onclick="playSound('click'); startGame()"
+                class="flex-1 py-3 bg-[#7ecc49] hover:bg-[#6ba03c] text-white font-extrabold rounded-2xl shadow-md transition-colors"
+              >
+                Main Semula 🚀
+              </button>
+              <button onclick="playSound('click'); setScreen('setup')"
+                class="flex-1 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold rounded-2xl transition-colors"
+              >
+                Tetapan Baru
+              </button>
+            </div>
+          </div>
+        `;
+
+      } else if (state.screen === 'familyBoard') {
+        container.innerHTML = `
+          <div class="w-full max-w-2xl bg-white rounded-3xl border-4 border-slate-100 shadow-xl p-6 md:p-8 animate-fade-in">
+            <div class="flex items-center gap-2 mb-6">
+              <button onclick="playSound('click'); setScreen('home')" class="p-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors">
+                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+              </button>
+              <h2 class="text-2xl font-black text-slate-800">Portal Sejarah Skor Keluarga 👨‍👩‍👧‍👦</h2>
+            </div>
+
+            <p class="text-slate-500 text-sm font-semibold mb-5">
+              Ibu bapa hanya perlu memasukkan kod keluarga yang didaftarkan semasa bermain untuk menjejaki rekod prestasi anak-anak pada peranti ini secara selamat.
+            </p>
+
+            <div class="flex gap-2 mb-6">
+              <input type="text" id="family-search-input" placeholder="Kod Keluarga (E.g. KELUARGAALI)" value="${state.searchFamilyCode}"
+                class="flex-grow px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-[#6accbc] focus:outline-none font-bold uppercase text-base"
+              />
+              <button onclick="searchFamilyScores()"
+                class="px-5 py-3 bg-[#6accbc] hover:bg-[#52a193] text-white font-extrabold rounded-2xl transition-colors shadow-sm"
+              >
+                Cari Rekod
+              </button>
+            </div>
+
+            <div id="family-results-container">
+              <!-- Renders results dynamically -->
+              <div class="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 font-semibold bg-slate-50/50">
+                <i data-lucide="alert-circle" class="mx-auto mb-2 text-slate-300 w-10 h-10"></i>
+                Masukkan Kod Keluarga di atas untuk mula menjejaki kemajuan skor.
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // JS RENDERERS UNTUK LAYOUT DINAMIS
+    // ==========================================
+    function renderSetupOptions() {
+      // 1. Categories Grid
+      const cats = [
+        { id: 'kenal_tulis', name: 'Kenal & Tulis', icon: '🔢', color: '#ff9933' },
+        { id: 'teroka', name: 'Teroka Nombor', icon: '🔍', color: '#fad000' },
+        { id: 'banding_susun', name: 'Banding & Susun', icon: '⚖️', color: '#6accbc' },
+        { id: 'genap_ganjil', name: 'Genap & Ganjil', icon: '⚪', color: '#e05194' },
+        { id: 'pola', name: 'Pola Nombor', icon: '📈', color: '#ff8d85' },
+        { id: 'anggaran', name: 'Anggaran Nilai', icon: '🫙', color: '#7ecc49' }
+      ];
+      
+      const catGrid = document.getElementById('cat-selector-grid');
+      catGrid.innerHTML = cats.map(cat => {
+        const isSelected = state.selectedCats.includes(cat.id);
+        const style = isSelected 
+          ? `background-color: ${cat.color}; border-color: rgba(0,0,0,0.15); color: white;` 
+          : `background-color: #f8fafc; border-color: #e2e8f0; color: #334155;`;
+          
+        return `
+          <button onclick="toggleSetupCategory('${cat.id}')"
+            class="p-3.5 rounded-2xl border-b-6 text-left relative duo-btn flex flex-col justify-between transition-all"
+            style="${style}"
+          >
+            <span class="text-2xl mb-1">${cat.icon}</span>
+            <span class="font-extrabold text-xs md:text-sm">${cat.name}</span>
+            ${isSelected ? `<span class="absolute top-2 right-2 bg-white/30 text-white rounded-full p-0.5"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      // 2. Difficulties Grid
+      const diffs = [
+        { id: 'mudah', name: 'Mudah', color: '#7ecc49' },
+        { id: 'sederhana', name: 'Sederhana', color: '#ff9933' },
+        { id: 'pro', name: 'Pro (Dual-Slot)', color: '#e05194' }
+      ];
+      const diffGrid = document.getElementById('diff-selector-grid');
+      diffGrid.innerHTML = diffs.map(d => {
+        const isSelected = state.difficulty === d.id;
+        const style = isSelected 
+          ? `background-color: ${d.color}; border-color: rgba(0,0,0,0.15); color: white;`
+          : `background-color: #f8fafc; border-color: #e2e8f0; color: #334155;`;
+        return `
+          <button onclick="selectSetupDifficulty('${d.id}')"
+            class="p-3.5 rounded-2xl text-center border-b-4 duo-btn transition-all font-extrabold text-sm md:text-base"
+            style="${style}"
+          >
+            ${d.name}
+          </button>
+        `;
+      }).join('');
+
+      // 3. Question Count bar
+      const counts = [10, 25, 50];
+      const countBar = document.getElementById('count-selector-bar');
+      countBar.innerHTML = counts.map(c => {
+        const isSelected = state.questionCount === c;
+        const cls = isSelected ? 'bg-white shadow-sm text-slate-800 font-extrabold' : 'text-slate-500 font-bold';
+        return `
+          <button onclick="selectSetupCount(${c})" class="flex-1 py-2 rounded-xl text-xs md:text-sm transition-all ${cls}">
+            ${c} Soalan
+          </button>
+        `;
+      }).join('');
+
+      // 4. Mode bar
+      const modes = [
+        { id: 'biasa', label: 'Biasa' },
+        { id: 'cabaran', label: 'Cabaran (100s ⏱️)' }
+      ];
+      const modeBar = document.getElementById('mode-selector-bar');
+      modeBar.innerHTML = modes.map(m => {
+        const isSelected = state.mode === m.id;
+        const cls = isSelected ? 'bg-amber-400 text-slate-900 shadow-sm font-extrabold' : 'text-slate-500 font-bold';
+        return `
+          <button onclick="selectSetupMode('${m.id}')" class="flex-1 py-2 rounded-xl text-xs md:text-sm transition-all ${cls}">
+            ${m.label}
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleSetupCategory(catId) {
+      playSound('click');
+      if (state.selectedCats.includes(catId)) {
+        if (state.selectedCats.length > 1) {
+          state.selectedCats = state.selectedCats.filter(c => c !== catId);
+        }
+      } else {
+        state.selectedCats.push(catId);
+      }
+      renderSetupOptions();
+    }
+
+    function selectSetupDifficulty(diffId) {
+      playSound('click');
+      state.difficulty = diffId;
+      renderSetupOptions();
+    }
+
+    function selectSetupCount(cnt) {
+      playSound('click');
+      state.questionCount = cnt;
+      renderSetupOptions();
+    }
+
+    function selectSetupMode(md) {
+      playSound('click');
+      state.mode = md;
+      renderSetupOptions();
+    }
+
+    // ==========================================
+    // SISTEM PERMAINAN AKTIF (GAME ENGINE RENDERING)
+    // ==========================================
+    function startGame() {
+      const nameInput = document.getElementById('setup-name');
+      const codeInput = document.getElementById('setup-code');
+      
+      if (nameInput) state.studentName = nameInput.value;
+      if (codeInput) state.familyCode = codeInput.value;
+
+      if (!state.studentName.trim()) {
+        alert("Sila masukkan nama manja anda untuk mula bermain!");
+        return;
+      }
+      
+      playSound('click');
+      state.questions = generateQuestions(state.selectedCats, state.difficulty, state.questionCount);
+      state.currentIdx = 0;
+      state.isAnswered = false;
+      state.selectedChoices = [null, null]; // Reset awal agar tidak terpilih
+      state.answersStatus = new Array(state.questions.length).fill(null);
+      state.wrongReport = [];
+      setScreen('game');
+      
+      if (state.mode === 'cabaran') {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      state.timeLeft = 100; // 100 detik
+      
+      timerInterval = setInterval(() => {
+        state.timeLeft--;
+        const cDown = document.getElementById('seconds-countdown');
+        if (cDown) cDown.innerText = `${state.timeLeft} saat`;
+        
+        if (state.timeLeft <= 0) {
+          clearInterval(timerInterval);
+          handleTimeOut();
+        }
+      }, 1000);
+    }
+
+    function handleTimeOut() {
+      playSound('wrong');
+      state.isAnswered = true;
+      state.isCorrect = false;
+      state.answersStatus[state.currentIdx] = false;
+      
+      const activeQ = state.questions[state.currentIdx];
+      state.wrongReport.push({
+        question: activeQ.questionText,
+        choiceMade: "⌛ Masa Menjawab Tamat",
+        correctText: activeQ.isPro ? activeQ.correctAnswers.join(' & ') : activeQ.correctAnswer
+      });
+
+      renderChoices(activeQ);
+      renderGameFooter();
+    }
+
+    function renderChoices(question) {
+      const container = document.getElementById('choices-container');
+      
+      if (question.isPro) {
+        // Dual Slot Layout
+        container.innerHTML = `
+          <div class="space-y-6 mt-4">
+            <!-- Slot A -->
+            <div class="p-4 bg-[#e05194]/5 border-2 border-dashed border-[#e05194]/20 rounded-2xl">
+              <h4 class="text-xs font-black text-[#e05194] mb-3 uppercase tracking-wider">
+                📍 Slot Pertama: ${question.subTexts[0]}
+              </h4>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                ${question.options1.map((opt, oIdx) => {
+                  const isSelected = state.selectedChoices[0] === opt;
+                  const activeColor = TAB_COLORS[oIdx % TAB_COLORS.length];
+                  const style = isSelected 
+                    ? `background-color: ${activeColor}; color: white; border-bottom-width: 0px; transform: translateY(4px);`
+                    : `background-color: white; border-color: #e2e8f0; color: #334155;`;
+                  return `
+                    <button type="button" ${state.isAnswered ? 'disabled' : ''} onclick="selectChoiceSlot('${opt}', 0)"
+                      class="p-3.5 rounded-2xl font-bold text-xs text-left border-2 border-b-4 duo-btn transition-all"
+                      style="${style}"
+                    >
+                      ${opt}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Slot B -->
+            <div class="p-4 bg-[#7ecc49]/5 border-2 border-dashed border-[#7ecc49]/20 rounded-2xl">
+              <h4 class="text-xs font-black text-[#7ecc49] mb-3 uppercase tracking-wider">
+                📍 Slot Kedua: ${question.subTexts[1]}
+              </h4>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                ${question.options2.map((opt, oIdx) => {
+                  const isSelected = state.selectedChoices[1] === opt;
+                  const activeColor = TAB_COLORS[(oIdx + 3) % TAB_COLORS.length];
+                  const style = isSelected 
+                    ? `background-color: ${activeColor}; color: white; border-bottom-width: 0px; transform: translateY(4px);`
+                    : `background-color: white; border-color: #e2e8f0; color: #334155;`;
+                  return `
+                    <button type="button" ${state.isAnswered ? 'disabled' : ''} onclick="selectChoiceSlot('${opt}', 1)"
+                      class="p-3.5 rounded-2xl font-bold text-xs text-left border-2 border-b-4 duo-btn transition-all"
+                      style="${style}"
+                    >
+                      ${opt}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // Standard single slot
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            ${question.options.map((opt, oIdx) => {
+              const isSelected = state.selectedChoices[0] === opt;
+              const activeColor = TAB_COLORS[oIdx % TAB_COLORS.length];
+              const style = isSelected 
+                ? `background-color: ${activeColor}; color: white; border-bottom-width: 0px; transform: translateY(4px);`
+                : `background-color: white; border-color: #e2e8f0; color: #334155;`;
+                
+              return `
+                <button type="button" ${state.isAnswered ? 'disabled' : ''} onclick="selectChoiceSlot('${opt}', 0)"
+                  class="p-4 rounded-2xl font-bold text-sm md:text-base text-left border-2 border-b-6 duo-btn transition-all flex items-center"
+                  style="${style}"
+                >
+                  <span class="inline-block w-7 h-7 rounded-lg bg-slate-100 text-slate-800 text-center leading-7 mr-2.5 text-xs font-black shrink-0">
+                    ${String.fromCharCode(65 + oIdx)}
+                  </span>
+                  <span>${opt}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function selectChoiceSlot(choice, slotIdx) {
+      if (state.isAnswered) return;
+      playSound('click');
+      state.selectedChoices[slotIdx] = choice;
+      renderChoices(state.questions[state.currentIdx]);
+    }
+
+    function renderGameFooter() {
+      const footer = document.getElementById('game-control-footer');
+      if (!state.isAnswered) {
+        footer.innerHTML = `
+          <button onclick="checkAnswer()"
+            class="w-full py-4 bg-[#7ecc49] hover:bg-[#68a63c] text-white font-extrabold text-base md:text-lg rounded-2xl shadow-md border-b-6 border-[#52822f] active:border-b-2 active:translate-y-0.5 transition-all"
+          >
+            Sahkan Jawapan Anda! ✔️
+          </button>
+        `;
+      } else {
+        const isCorrect = state.isCorrect;
+        const activeQ = state.questions[state.currentIdx];
+        const correctLabel = activeQ.isPro 
+          ? `A: ${activeQ.correctAnswers[0]} | B: ${activeQ.correctAnswers[1]}` 
+          : activeQ.correctAnswer;
+
+        footer.innerHTML = `
+          <div class="p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+            isCorrect ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'
+          }">
+            <div class="flex items-center gap-3">
+              <span class="text-3xl">${isCorrect ? '🎉' : '💡'}</span>
+              <div>
+                <h4 class="font-black text-sm md:text-base ${isCorrect ? 'text-green-800' : 'text-red-800'}">
+                  ${isCorrect ? 'Tepat Sekali! Anda Pintar!' : 'Jawapan Kurang Tepat!'}
+                </h4>
+                ${!isCorrect ? `<p class="text-xs text-red-700 font-semibold mt-0.5">Jawapan Betul: <span class="underline font-extrabold">${correctLabel}</span></p>` : ''}
+              </div>
+            </div>
+
+            <button onclick="nextQuestion()"
+              class="py-2.5 px-5 text-white font-extrabold rounded-xl text-sm flex items-center justify-center gap-1.5 transition-all bg-slate-800 hover:bg-slate-900"
+            >
+              ${state.currentIdx + 1 < state.questions.length ? 'Seterusnya' : 'Tengok Keputusan'}
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    function checkAnswer() {
+      if (state.isAnswered) return;
+      const activeQ = state.questions[state.currentIdx];
+
+      if (activeQ.isPro) {
+        if (state.selectedChoices[0] === null || state.selectedChoices[1] === null) {
+          alert("Sila pilih jawapan bagi kedua-dua bahagian sebelum semak!");
+          return;
+        }
+        const correct1 = state.selectedChoices[0] === activeQ.correctAnswers[0];
+        const correct2 = state.selectedChoices[1] === activeQ.correctAnswers[1];
+        state.isCorrect = correct1 && correct2;
+      } else {
+        if (state.selectedChoices[0] === null) {
+          alert("Sila pilih salah satu pilihan jawapan!");
+          return;
+        }
+        state.isCorrect = state.selectedChoices[0] === activeQ.correctAnswer;
+      }
+
+      clearInterval(timerInterval);
+      state.isAnswered = true;
+      state.answersStatus[state.currentIdx] = state.isCorrect;
+
+      if (state.isCorrect) {
+        playSound('correct');
+      } else {
+        playSound('wrong');
+        state.wrongReport.push({
+          question: activeQ.questionText,
+          choiceMade: activeQ.isPro ? `A: ${state.selectedChoices[0]} | B: ${state.selectedChoices[1]}` : state.selectedChoices[0],
+          correctText: activeQ.isPro ? `A: ${activeQ.correctAnswers[0]} | B: ${activeQ.correctAnswers[1]}` : activeQ.correctAnswer
+        });
+      }
+
+      // Update counters real-time on layout
+      document.getElementById('correct-count-badge').innerText = state.answersStatus.filter(x => x === true).length;
+      document.getElementById('incorrect-count-badge').innerText = state.answersStatus.filter(x => x === false).length;
+
+      renderChoices(activeQ);
+      renderGameFooter();
+    }
+
+    function nextQuestion() {
+      playSound('click');
+      if (state.currentIdx + 1 < state.questions.length) {
+        state.currentIdx++;
+        state.isAnswered = false;
+        state.selectedChoices = [null, null]; // Reset untuk keselamatan soalan baharu
+        renderApp();
+        if (state.mode === 'cabaran') {
+          startTimer();
+        }
+      } else {
+        finishGame();
+      }
+    }
+
+    function finishGame() {
+      // Simpan skor ke LocalStorage sebelum tukar skrin
+      const correctCount = state.answersStatus.filter(x => x === true).length;
+      const totalCount = state.questions.length;
+      const percentage = Math.round((correctCount / totalCount) * 100);
+
+      const record = {
+        id: `sc_${Date.now()}`,
+        name: state.studentName,
+        familyCode: state.familyCode.trim().toLowerCase().replace(/\s+/g, '') || 'tanpakod',
+        score: correctCount,
+        total: totalCount,
+        percentage: percentage,
+        difficulty: state.difficulty,
+        mode: state.mode,
+        categories: state.selectedCats,
+        timestamp: new Date().toISOString()
+      };
+
+      saveScoreLocally(record);
+      setScreen('scoreboard');
+    }
+
+    // ==========================================
+    // PORTAL KELUARGA (SEARCHING LOGIC)
+    // ==========================================
+    function searchFamilyScores() {
+      playSound('click');
+      const input = document.getElementById('family-search-input');
+      if (input) state.searchFamilyCode = input.value;
+
+      if (!state.searchFamilyCode.trim()) {
+        alert("Sila isi kod keluarga!");
+        return;
+      }
+
+      const results = getLocalScoresByFamily(state.searchFamilyCode);
+      const resContainer = document.getElementById('family-results-container');
+
+      if (results.length > 0) {
+        resContainer.innerHTML = `
+          <div class="space-y-4">
+            <h3 class="font-extrabold text-slate-700 text-base">Rekod Ditemui (${results.length})</h3>
+            <div class="space-y-3 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+              ${results.map(rec => {
+                const dateFormatted = new Date(rec.timestamp).toLocaleDateString('ms-MY', {
+                  year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                });
+                return `
+                  <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
+                    <div class="flex justify-between items-start">
+                      <div>
+                        <h4 class="font-extrabold text-[#e05194] text-base">${rec.name}</h4>
+                        <span class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <i data-lucide="calendar" class="w-3 h-3"></i> ${dateFormatted}
+                        </span>
+                      </div>
+                      <div class="text-right">
+                        <span class="text-xl font-black text-[#7ecc49]">${rec.score}/${rec.total}</span>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Betul</p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mt-2.5">
+                      <span class="px-2 py-0.5 bg-amber-100 border border-amber-200 text-amber-800 text-[9px] font-bold rounded-full uppercase">Level: ${rec.difficulty}</span>
+                      <span class="px-2 py-0.5 bg-blue-100 border border-blue-200 text-blue-800 text-[9px] font-bold rounded-full uppercase">Mode: ${rec.mode}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        resContainer.innerHTML = `
+          <div class="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 font-semibold bg-slate-50/50">
+            <i data-lucide="alert-circle" class="mx-auto mb-2 text-slate-300 w-10 h-10"></i>
+            Tiada rekod data ditemui bagi kod "${state.searchFamilyCode}". Pastikan anak anda telah bermain menggunakan kod ini terlebih dahulu.
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // MODAL DIALOG CONTROLS (SAUVEGARDE)
+    // ==========================================
+    function showExitModal() {
+      playSound('click');
+      document.getElementById('exit-modal').style.display = 'flex';
+    }
+
+    function hideExitModal() {
+      playSound('click');
+      document.getElementById('exit-modal').style.display = 'none';
+    }
+
+    function confirmExit() {
+      clearInterval(timerInterval);
+      document.getElementById('exit-modal').style.display = 'none';
+      setScreen('setup');
+    }
+
+    // ==========================================
+    // RENDER MEDIA VISUAL SVG DINAMIS
+    // ==========================================
+    function renderVisualAidsHTML(question) {
+      if (!question.visualType) return '';
+
+      if (question.visualType === 'abacus') {
+        const numStr = question.visualValue.toString().padStart(5, '0');
+        return `
+          <div class="w-full max-w-xs mx-auto mb-4 bg-amber-50 border-4 border-amber-300 rounded-2xl p-4 flex flex-col items-center">
+            <span class="text-xs font-black text-amber-800 mb-2 uppercase tracking-wider">Dekak-Dekak Manik</span>
+            <div class="flex gap-3 w-full justify-around h-28 bg-amber-100/50 border border-amber-200 rounded-lg relative py-1.5">
+              <div class="absolute top-1/2 left-0 right-0 h-1 bg-amber-300"></div>
+              ${numStr.split('').map((valStr, rIdx) => {
+                const val = parseInt(valStr);
+                return `
+                  <div class="flex flex-col items-center relative w-5 h-full">
+                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-slate-400"></div>
+                    <div class="absolute left-1/2 -translate-x-1/2 w-4 h-3 bg-[#e05194] border border-pink-700 rounded-full transition-all ${val >= 5 ? 'top-8' : 'top-1'}"></div>
+                    <div class="absolute bottom-1 w-full flex flex-col items-center gap-0.5">
+                      ${[1, 2, 3, 4].map(beadNum => {
+                        const remainder = val % 5;
+                        const active = beadNum <= remainder;
+                        const bgCls = active ? 'bg-[#7ecc49] border-green-700 -translate-y-4' : 'bg-slate-300 border-slate-400';
+                        return `<div class="w-4 h-3 rounded-full border transition-all ${bgCls}"></div>`;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="flex justify-around w-full text-[9px] font-black text-amber-900/60 mt-1 uppercase">
+              <span>P.Ribu</span><span>Ribu</span><span>Ratus</span><span>Puluh</span><span>Sa</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (question.visualType === 'blocks') {
+        const hundreds = Math.floor(question.visualValue / 100);
+        const remainder = question.visualValue % 100;
+        const tens = Math.floor(remainder / 10);
+        const units = remainder % 10;
+        return `
+          <div class="w-full max-w-sm mx-auto mb-4 bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center">
+            <span class="text-xs font-black text-slate-500 mb-2 uppercase">Grafik Blok Asas</span>
+            <div class="flex flex-wrap gap-3 items-center justify-center">
+              ${hundreds > 0 ? `
+                <div class="flex flex-col items-center">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase">Ratus</span>
+                  <div class="flex flex-wrap gap-1 w-16 h-16 bg-emerald-100 border border-emerald-300 rounded p-1">
+                    ${Array.from({ length: Math.min(hundreds, 4) }).map(() => `
+                      <div class="w-6 h-6 bg-emerald-400 border border-emerald-600 rounded-xs grid grid-cols-2 grid-rows-2 opacity-95">
+                        <div class="border-r border-b border-emerald-700/35"></div><div class="border-b border-emerald-700/35"></div>
+                        <div class="border-r border-emerald-700/35"></div><div></div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+              ${tens > 0 ? `
+                <div class="flex flex-col items-center">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase">Puluh</span>
+                  <div class="flex gap-1 bg-amber-100 border border-amber-300 rounded p-1">
+                    ${Array.from({ length: Math.min(tens, 5) }).map(() => `
+                      <div class="w-2.5 h-10 bg-amber-400 border border-amber-600 rounded-xs flex flex-col">
+                        <div class="flex-1 border-b border-amber-700/35"></div><div class="flex-1 border-b border-amber-700/35"></div>
+                        <div class="flex-1 border-b border-amber-700/35"></div><div class="flex-1"></div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+              ${units > 0 ? `
+                <div class="flex flex-col items-center">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase">Sa</span>
+                  <div class="flex flex-wrap gap-1 max-w-[50px] bg-red-100 border border-red-300 rounded p-1">
+                    ${Array.from({ length: units }).map(() => `<div class="w-2.5 h-2.5 bg-red-400 border border-red-600 rounded-xs"></div>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      if (question.visualType === 'balance') {
+        return `
+          <div class="w-full max-w-xs mx-auto mb-4 flex flex-col items-center bg-[#6accbc]/10 border border-[#6accbc]/30 rounded-2xl p-4">
+            <span class="text-xs font-black text-[#4c978b] mb-4 uppercase">Kaki Imbangan Nombor</span>
+            <div class="w-full h-20 relative">
+              <div class="absolute top-1/2 left-3 right-3 h-1.5 bg-slate-700 rounded transform rotate-2"></div>
+              <div class="absolute left-4 top-1/2 -translate-y-1 w-14 text-center">
+                <div class="h-0.5 bg-slate-500 w-full mb-1"></div>
+                <div class="bg-[#ff9933] text-white font-black text-xs py-1 rounded-lg border border-orange-600">${question.visualValue.left}</div>
+              </div>
+              <div class="absolute right-4 top-1/2 -translate-y-3 w-14 text-center">
+                <div class="h-0.5 bg-slate-500 w-full mb-1"></div>
+                <div class="bg-[#e05194] text-white font-black text-xs py-1 rounded-lg border border-pink-700">${question.visualValue.right}</div>
+              </div>
+              <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-b-[18px] border-b-slate-800"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (question.visualType === 'balloons') {
+        return `
+          <div class="w-full max-w-xs mx-auto mb-4 flex justify-around items-center p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+            ${question.visualValue.map((val, idx) => {
+              const bg = TAB_COLORS[idx % TAB_COLORS.length];
+              return `
+                <div class="flex flex-col items-center">
+                  <div class="w-11 h-13 rounded-full flex items-center justify-center text-white font-black text-xs shadow-md" style="background-color: ${bg}">${val}</div>
+                  <div class="w-0.5 h-4 bg-slate-300"></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (question.visualType === 'number_line') {
+        return `
+          <div class="w-full max-w-sm mx-auto mb-4 p-4 bg-white border border-slate-200 rounded-2xl flex flex-col items-center">
+            <div class="w-full h-10 relative flex items-center">
+              <div class="w-full h-1 bg-slate-500 rounded"></div>
+              <div class="absolute inset-x-0 top-0 bottom-0 flex justify-between items-center px-4">
+                ${question.visualValue.map(val => `
+                  <div class="flex flex-col items-center">
+                    <div class="w-0.5 h-2 bg-slate-700"></div>
+                    <span class="text-[10px] font-black text-slate-700 mt-1">${val}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (question.visualType === 'jars') {
+        const isHalf = question.visualValue.b === 'half';
+        return `
+          <div class="w-full max-w-xs mx-auto mb-4 bg-slate-50 rounded-2xl p-4 flex justify-around border border-slate-200">
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] font-bold text-slate-400 mb-1">Balang A (${question.visualValue.a})</span>
+              <div class="w-14 h-24 border-3 border-slate-400 rounded-b-xl rounded-t-xs relative bg-white overflow-hidden">
+                <div class="absolute bottom-0 inset-x-0 h-[75%] bg-sky-200 border-t-2 border-sky-400 flex flex-wrap items-end p-0.5 justify-around opacity-90">
+                  ${Array.from({ length: 8 }).map(() => `<div class="w-2 h-2 rounded-full bg-sky-600 m-0.5"></div>`).join('')}
+                </div>
+              </div>
+              <span class="text-[10px] font-black text-slate-400 mt-1">Penuh</span>
+            </div>
+
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] font-bold text-slate-400 mb-1">Balang B</span>
+              <div class="w-14 h-24 border-3 border-slate-400 rounded-b-xl rounded-t-xs relative bg-white overflow-hidden">
+                <div class="absolute bottom-0 inset-x-0 bg-amber-200 border-t-2 border-amber-400 flex flex-wrap items-end p-0.5 justify-around opacity-90 ${isHalf ? 'h-[35%]' : 'h-[95%]'}">
+                  ${Array.from({ length: isHalf ? 4 : 14 }).map(() => `<div class="w-2 h-2 rounded-full bg-amber-600 m-0.5"></div>`).join('')}
+                </div>
+              </div>
+              <span class="text-[10px] font-black text-[#ff9933] mt-1">${isHalf ? 'Separuh' : 'Penuh'}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    // ==========================================
+    // EVENT LISTENER LOAD AWAL
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderApp();
+    });
+  </script>
+</body>
+</html>
+
